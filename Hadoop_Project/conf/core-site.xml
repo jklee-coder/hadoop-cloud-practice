@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+    <!-- 指定 NameNode 的地址 -->
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://master:9000</value>
+    </property>
+
+    <!-- Hadoop 临时目录 -->
+    <property>
+        <name>hadoop.tmp.dir</name>
+        <value>/opt/module/hadoop-2.8.3/data/tmp</value>
+    </property>
+
+    <!-- ========================================== -->
+    <!-- 华为云 OBS 存算分离核心配置 (Key Point) -->
+    <!-- ========================================== -->
+    
+    <!-- 指定 OBS 文件系统实现类 -->
+    <property>
+        <name>fs.obs.impl</name>
+        <value>org.apache.hadoop.fs.obs.OBSFileSystem</value>
+    </property>
+
+    <!-- OBS 访问密钥 (AK/SK) - 实际上传时请脱敏 -->
+    <property>
+        <name>fs.obs.access.key</name>
+        <value>YOUR_HUAWEI_CLOUD_ACCESS_KEY</value>
+    </property>
+    <property>
+        <name>fs.obs.secret.key</name>
+        <value>YOUR_HUAWEI_CLOUD_SECRET_KEY</value>
+    </property>
+
+    <!-- OBS 区域终端节点 -->
+    <property>
+        <name>fs.obs.endpoint</name>
+        <value>obs.cn-south-1.myhuaweicloud.com</value>
+    </property>
+
+    <!-- 缓冲区大小优化 -->
+    <property>
+        <name>fs.obs.buffer.dir</name>
+        <value>/opt/module/hadoop-2.8.3/data/obs-buffer</value>
+    </property>
+</configuration>

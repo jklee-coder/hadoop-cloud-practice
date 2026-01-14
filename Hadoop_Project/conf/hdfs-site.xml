@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+    <!-- 副本数设置 -->
+    <property>
+        <name>dfs.replication</name>
+        <value>3</value>
+    </property>
+
+    <!-- NameNode 数据存储路径 -->
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>file:///opt/module/hadoop-2.8.3/data/namenode</value>
+    </property>
+
+    <!-- DataNode 数据存储路径 -->
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>file:///opt/module/hadoop-2.8.3/data/datanode</value>
+    </property>
+
+    <!-- ========================================== -->
+    <!-- ARM/鲲鹏架构兼容性修复 (Critical Fix)   -->
+    <!-- ========================================== -->
+    
+    <!-- 
+       问题背景: 华为云鲲鹏服务器基于 ARM64 架构。
+       Hadoop 原生 libhadoop.so 通常为 x86 编译，导致短路读取(Short Circuit Read)开启时
+       DataNode 进程会抛出 SIGSEGV 信号崩溃。
+       
+       解决方案: 显式禁用短路读取功能。
+    -->
+    <property>
+        <name>dfs.client.read.shortcircuit</name>
+        <value>false</value>
+    </property>
+
+    <!-- Web UI 地址 -->
+    <property>
+        <name>dfs.namenode.http-address</name>
+        <value>master:50070</value>
+    </property>
+    <property>
+        <name>dfs.webhdfs.enabled</name>
+        <value>true</value>
+    </property>
+</configuration>
