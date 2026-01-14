@@ -1,0 +1,145 @@
+# ☁️ Huawei Cloud Hadoop Cluster Deployment Guide
+
+> 基于华为云 ECS (ARM/鲲鹏) + OBS 存算分离架构的 Hadoop 分布式集群部署实战
+
+[![Hadoop](https://img.shields.io/badge/Hadoop-2.8.3-yellow.svg)](https://hadoop.apache.org/)
+[![Huawei Cloud](https://img.shields.io/badge/Cloud-Huawei%20ECS-red.svg)](https://www.huaweicloud.com/)
+[![Arch](https://img.shields.io/badge/Arch-ARM64%2F鲲鹏-blueviolet.svg)]()
+[![License](https://img.shields.io/badge/license-MIT-green.svg)]()
+
+## 📖 项目简介
+
+本项目记录了在 **华为云鲲鹏 (ARM64)** 架构服务器上，从零搭建 Hadoop 分布式集群的全过程。项目不仅实现了基础的 **HDFS + Yarn + MapReduce** 架构，还重点验证了 **OBS 对象存储与 Hadoop 的存算分离** 方案，解决了 ARM 架构下的兼容性问题。
+
+### 核心特性
+
+- **分布式架构**：1 Master (NameNode/ResourceManager) + 3 Slaves (DataNode/NodeManager)
+- **存算分离**：集成 Huawei Cloud OBS SDK，实现计算在 ECS，存储在 OBS，大幅降低成本。
+- **ARM 适配**：解决了 `libhadoop.so` 本地库在 aarch64 架构下的编译与配置问题。
+
+---
+
+## 🏗️ 集群架构
+
+| 节点名称   | 角色                      | 操作系统          | 规格        | 内网 IP (示例) |
+| :--------- | :------------------------ | :---------------- | :---------- | :------------- |
+| **master** | NameNode, ResourceManager | EulerOS 2.0 (ARM) | 2vCPUs, 4GB | 192.168.0.10   |
+| **slave1** | DataNode, NodeManager     | EulerOS 2.0 (ARM) | 1vCPUs, 2GB | 192.168.0.11   |
+| **slave2** | DataNode, NodeManager     | EulerOS 2.0 (ARM) | 1vCPUs, 2GB | 192.168.0.12   |
+| **slave3** | DataNode, NodeManager     | EulerOS 2.0 (ARM) | 1vCPUs, 2GB | 192.168.0.13   |
+
+---
+
+## 🛠️ 关键配置说明 (Configuration)
+
+### 1. 基础环境准备
+
+- **JDK 版本**: OpenJDK 1.8.0_191 (aarch64)
+- **Hosts 映射**: 修改 `/etc/hosts` 实现节点名互通
+- **SSH 免密**: 生成 RSA 公钥，分发至所有节点 (`ssh-copy-id`)
+
+### 2. Hadoop 核心配置
+
+核心配置文件位于 `$HADOOP_HOME/etc/hadoop/`：
+
+#### `core-site.xml` (OBS 集成关键)
+
+```xml
+<configuration>
+    <!-- 指定 NameNode 地址 -->
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://master:9000</value>
+    </property>
+
+    <!-- 华为云 OBS 配置 -->
+    <property>
+        <name>fs.obs.impl</name>
+        <value>org.apache.hadoop.fs.obs.OBSFileSystem</value>
+    </property>
+    <property>
+        <name>fs.obs.access.key</name>
+        <value>YOUR_AK</value>
+    </property>
+    <property>
+        <name>fs.obs.secret.key</name>
+        <value>YOUR_SK</value>
+    </property>
+    <property>
+        <name>fs.obs.endpoint</name>
+        <value>obs.cn-south-1.myhuaweicloud.com</value>
+    </property>
+</configuration>
+```
+
+#### `hdfs-site.xml` (ARM 兼容性修复)
+
+ARM 架构下 `libhadoop.so` 可能存在兼容问题，需禁用短路读取：
+
+```xml
+<configuration>
+    <property>
+        <name>dfs.replication</name>
+        <value>3</value>
+    </property>
+    <!-- 关键修复：禁止短路读取，防止 DataNode 启动失败 -->
+    <property>
+        <name>dfs.client.read.shortcircuit</name>
+        <value>false</value>
+    </property>
+</configuration>
+```
+
+---
+
+## 🚀 部署与运行 (Run)
+
+### 1. 启动集群
+
+```bash
+# 在 master 节点执行
+cd $HADOOP_HOME
+sbin/start-all.sh
+```
+
+### 2. 验证进程 (jps)
+
+- **Master**: NameNode, ResourceManager, SecondaryNameNode
+- **Slaves**: DataNode, NodeManager
+
+### 3. 运行存算分离测试 (MapReduce)
+
+读取 OBS 上的数据，计算后写回 OBS：
+
+```bash
+hadoop jar share/hadoop/mapreduce/hadoop-mapreduce-examples-*.jar wordcount \
+    obs://your-bucket/input/data.txt \
+    obs://your-bucket/output/result
+```
+
+---
+
+## 🐛 遇到的坑与解决方案 (Troubleshooting)
+
+### Q1: DataNode 无法启动，日志报错 `Core dump` 或 `SIGSEGV`
+
+- **原因**: 华为云鲲鹏服务器是 ARM64 架构，Hadoop 自带的本地库 (`libhadoop.so`) 可能是为 x86 编译的，或者开启短路读取 (`shortcircuit`) 需要本地库支持。
+- **解决**: 在 `hdfs-site.xml` 中将 `dfs.client.read.shortcircuit` 设置为 `false`。
+
+### Q2: 无法连接 OBS
+
+- **原因**: 缺少华为云 OBS 的 Hadoop 插件 jar 包。
+- **解决**: 下载 `hadoop-huaweicloud-x.x.x.jar` 并放置在 `$HADOOP_HOME/share/hadoop/common/lib/` 目录下。
+
+### Q3: 无法通过 Web UI 访问 (50070/8088 端口)
+
+- **原因**: 华为云 ECS 安全组未放行端口。
+- **解决**: 登录控制台 -> 安全组 -> 入方向规则 -> 放行 TCP 50070, 8088 端口。
+
+---
+
+## 📝 另外说明
+
+本项目为个人课程实践项目，旨在验证云环境下大数据的部署与运维。
+
+**Author**: [Guo Jiaqi](https://github.com/jklee-coder)
